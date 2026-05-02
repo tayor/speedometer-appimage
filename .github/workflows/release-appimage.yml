@@ -1,0 +1,62 @@
+name: Build And Release AppImage
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build-appimage:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v5
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v6
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Read package version
+        id: package
+        run: |
+          version=$(node -p "require('./package.json').version")
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "tag=v$version" >> "$GITHUB_OUTPUT"
+
+      - name: Fetch Speedometer sources
+        run: |
+          if [[ ! -d vendor/Speedometer ]]; then
+            git clone --depth=1 https://github.com/WebKit/Speedometer.git vendor/Speedometer
+          fi
+
+      - name: Build AppImage
+        run: npm run dist
+
+      - name: Upload AppImage artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: Speedometer-AppImage-${{ steps.package.outputs.version }}
+          path: dist/*.AppImage
+          if-no-files-found: error
+
+      - name: Create GitHub release and upload AppImage
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.package.outputs.tag }}
+          name: Speedometer AppImage ${{ steps.package.outputs.tag }}
+          target_commitish: ${{ github.sha }}
+          files: dist/*.AppImage
+          fail_on_unmatched_files: true
+          overwrite_files: true
+          generate_release_notes: true
+          make_latest: true

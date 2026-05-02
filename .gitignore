@@ -1,0 +1,9 @@
+node_modules/
+dist/
+*.AppImage
+*.AppImage.zsync
+*.log
+out/
+release/
+*.asar
+
